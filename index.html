@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caption Check</title>
+<style>
+:root{color-scheme:light dark}body{max-width:54rem;margin:2.5rem auto;padding:0 1.15rem;font:1rem/1.5 system-ui,sans-serif}
+label{display:block;margin:.75rem 0 .25rem}textarea{width:100%;min-height:14rem;box-sizing:border-box;font:inherit;padding:.6rem}button,input{font:inherit}button{padding:.45rem 1rem;margin-top:.7rem}li{margin-bottom:.35rem}small{display:block;margin-bottom:1rem}
+</style>
+<main><h1>Caption Check</h1><p>Check an SRT before uploading it. Files stay in your browser.</p>
+<label for="file">Open an SRT file</label><input id="file" type="file" accept=".srt,text/plain">
+<label for="srt">Or paste your subtitles</label><textarea id="srt" spellcheck="false" dir="auto"></textarea>
+<label for="cps">Reading speed warning (characters per second)</label><input id="cps" type="number" min="1" max="200" value="20">
+<label for="cols">Line length warning (characters)</label><input id="cols" type="number" min="1" max="300" value="42">
+<br><button id="check">Check subtitles</button>
+<p id="summary" role="status" aria-live="polite"></p><ul id="issues"></ul></main>
+<script src="caption-check.js"></script><script>
+"use strict";
+const byId=id=>document.getElementById(id);
+byId("file").addEventListener("change",async e=>{
+  const file=e.target.files[0]; if(!file)return;
+  if(file.size>5*1024*1024){byId("summary").textContent="Choose a file smaller than 5 MiB.";return;}
+  try{byId("srt").value=await file.text();byId("check").click();}
+  catch{byId("summary").textContent="Could not read the file.";}
+});
+byId("check").addEventListener("click",()=>{
+  const list=byId("issues");list.replaceChildren();
+  if(!byId("cps").reportValidity()||!byId("cols").reportValidity())return;
+  const r=CaptionCheck.inspect(byId("srt").value,{maxCps:Number(byId("cps").value),maxColumns:Number(byId("cols").value)});
+  byId("summary").textContent=r.cues+" cues; "+r.issues.filter(i=>i.level==="error").length+" errors and "+r.issues.filter(i=>i.level==="warning").length+" warnings.";
+  for(const i of r.issues){const li=document.createElement("li");li.textContent=i.level+" · line "+i.row+" · "+i.message;list.append(li);}
+});
+</script></html>
+
